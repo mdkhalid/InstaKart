@@ -1,7 +1,9 @@
 import crypto from "crypto";
+import bcrypt from "bcrypt";
 import { Request, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { signAccessToken, signRefreshToken } from "../utils/jwt";
+import { hashToken } from "../utils/tokenHash";
 import { successResponse, errorResponse } from "../utils/response";
 import { logger } from "../utils/logger";
 
@@ -104,7 +106,7 @@ export const verifyOtp = async (req: Request, res: Response) => {
         data: {
           phone,
           email: `${phone}@placeholder.instamart`,
-          passwordHash: randomPassword,
+          passwordHash: await bcrypt.hash(randomPassword, 12),
           firstName: phone,
           lastName: "",
           role: "CUSTOMER",
@@ -120,7 +122,7 @@ export const verifyOtp = async (req: Request, res: Response) => {
 
     await prisma.refreshToken.create({
       data: {
-        token: refreshToken,
+        token: hashToken(refreshToken),
         userId: user.id,
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },

@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import crypto from "crypto";
 import { prisma } from "../lib/prisma";
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../utils/jwt";
+import { hashToken } from "../utils/tokenHash";
 import { successResponse, errorResponse } from "../utils/response";
 import { sendWelcomeEmail, sendPasswordResetEmail } from "../services/email.service";
 import { logger } from "../utils/logger";
@@ -28,7 +29,7 @@ export const register = async (req: Request, res: Response) => {
 
     await prisma.refreshToken.create({
       data: {
-        token: refreshToken,
+        token: hashToken(refreshToken),
         userId: user.id,
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
       },
@@ -82,7 +83,7 @@ export const login = async (req: Request, res: Response) => {
 
     await prisma.refreshToken.create({
       data: {
-        token: refreshToken,
+        token: hashToken(refreshToken),
         userId: user.id,
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
@@ -117,10 +118,19 @@ export const refresh = async (req: Request, res: Response) => {
       return errorResponse(res, "Invalid refresh token", 401);
     }
 
-    const storedToken = await prisma.refreshToken.findUnique({
-      where: { token },
+    // Look up by hash. Fall back to the raw token for sessions created before
+    // hashing shipped; the next refresh replaces it with a hashed record.
+    const hashedToken = hashToken(token);
+    let storedToken = await prisma.refreshToken.findUnique({
+      where: { token: hashedToken },
       include: { user: { select: { role: true, storeId: true } } },
     });
+    if (!storedToken) {
+      storedToken = await prisma.refreshToken.findUnique({
+        where: { token },
+        include: { user: { select: { role: true, storeId: true } } },
+      });
+    }
 
     if (!storedToken || storedToken.expiresAt < new Date()) {
       return errorResponse(res, "Refresh token expired or revoked", 401);
@@ -138,7 +148,7 @@ export const refresh = async (req: Request, res: Response) => {
 
     await prisma.refreshToken.create({
       data: {
-        token: newRefreshToken,
+        token: hashToken(newRefreshToken),
         userId: payload.userId,
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
@@ -162,7 +172,9 @@ export const logout = async (req: Request, res: Response) => {
   try {
     const token = req.cookies?.refreshToken;
     if (token) {
-      await prisma.refreshToken.deleteMany({ where: { token } });
+      await prisma.refreshToken.deleteMany({
+        where: { OR: [{ token: hashToken(token) }, { token }] },
+      });
     }
     res.clearCookie("refreshToken");
     return successResponse(res, null, "Logged out successfully");
