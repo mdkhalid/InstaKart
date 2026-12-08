@@ -61,6 +61,7 @@ scripts/seed-images-manifest-spar.json
 
 # Internal review notes (not for public distribution)
 REVIEW.md
+FIX_TRACKER.md
 IMPLEMENTATION_SUMMARY.md
 PRODUCTION_CHECKLIST.md
 START.md
