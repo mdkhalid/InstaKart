@@ -49,10 +49,19 @@ export const verifyPaymentStatus = async (req: Request, res: Response) => {
   try {
     const { paymentId, orderId, method = "RAZORPAY" } = req.body;
 
+    const order = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!order || order.userId !== req.user!.userId) {
+      return errorResponse(res, "Order not found", 404);
+    }
+
     const result = await verifyPayment(paymentId, orderId, method as PaymentMethod);
 
     if (!result.success) {
       return errorResponse(res, result.error || "Payment verification failed", 400);
+    }
+
+    if (order.paymentStatus === "PAID") {
+      return successResponse(res, result, "Payment already verified");
     }
 
     await prisma.order.update({
