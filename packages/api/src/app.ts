@@ -23,6 +23,16 @@ import storeRoutes from "./routes/store.routes";
 
 const app = express();
 
+// Behind a reverse proxy / load balancer, rate limiting and logging need the
+// real client IP from X-Forwarded-For. TRUST_PROXY=1 for one proxy hop.
+if (process.env.TRUST_PROXY) {
+  const value = process.env.TRUST_PROXY;
+  app.set(
+    "trust proxy",
+    value === "true" ? 1 : Number.isNaN(Number(value)) ? value : Number(value)
+  );
+}
+
 // Security
 app.use(helmet());
 app.use(
