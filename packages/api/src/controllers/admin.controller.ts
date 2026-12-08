@@ -233,40 +233,44 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
       return errorResponse(res, `Cannot transition from ${order.status} to ${status}`, 400);
     }
 
-    // Handle refund or cancellation - restore stock
-    if (status === "REFUNDED" || status === "CANCELLED") {
-      const items = await prisma.orderItem.findMany({ where: { orderId: id } });
-      const storeId = order.storeId;
-      for (const item of items) {
-        if (storeId) {
-          await prisma.storeProduct.update({
-            where: { storeId_productId: { storeId, productId: item.productId } },
-            data: { stock: { increment: item.quantity } },
-          });
-        } else {
-          await prisma.product.update({
-            where: { id: item.productId },
-            data: { stock: { increment: item.quantity } },
-          });
+    const updatedOrder = await prisma.$transaction(async (tx) => {
+      // Refund / cancellation restores reserved stock together with the
+      // status change, atomically, so a failure can never leave inventory
+      // restored without the order actually moving to a terminal state.
+      if (status === "REFUNDED" || status === "CANCELLED") {
+        const items = await tx.orderItem.findMany({ where: { orderId: id } });
+        const storeId = order.storeId;
+        for (const item of items) {
+          if (storeId) {
+            await tx.storeProduct.update({
+              where: { storeId_productId: { storeId, productId: item.productId } },
+              data: { stock: { increment: item.quantity } },
+            });
+          } else {
+            await tx.product.update({
+              where: { id: item.productId },
+              data: { stock: { increment: item.quantity } },
+            });
+          }
         }
       }
-    }
 
-    const updatedOrder = await prisma.order.update({
-      where: { id },
-      data: {
-        status,
-        ...(status === "DELIVERED" ? { deliveredAt: new Date(), paymentStatus: "PAID" } : {}),
-        ...(status === "CANCELLED" ? { cancelledAt: new Date() } : {}),
-        statusHistory: {
-          create: { status, note: note || `Status updated to ${status}` },
+      return tx.order.update({
+        where: { id },
+        data: {
+          status,
+          ...(status === "DELIVERED" ? { deliveredAt: new Date(), paymentStatus: "PAID" } : {}),
+          ...(status === "CANCELLED" ? { cancelledAt: new Date() } : {}),
+          statusHistory: {
+            create: { status, note: note || `Status updated to ${status}` },
+          },
         },
-      },
-      include: {
-        items: true,
-        store: { select: { id: true, name: true, slug: true } },
-        statusHistory: { orderBy: { createdAt: "asc" } },
-      },
+        include: {
+          items: true,
+          store: { select: { id: true, name: true, slug: true } },
+          statusHistory: { orderBy: { createdAt: "asc" } },
+        },
+      });
     });
 
     // Emit socket events
