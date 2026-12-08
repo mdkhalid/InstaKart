@@ -15,6 +15,7 @@
       "outputs": ["node_modules/.prisma/client/**"]
     },
     "typecheck": {
+      "dependsOn": ["^build"],
       "outputs": []
     },
     "lint": {
