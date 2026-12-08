@@ -1,4 +1,4 @@
-# InstaCart - Instant Shopping & Delivery App
+# InstaKart - Instant Shopping & Delivery App
 
 A full-stack e-commerce application built with Next.js, Express, PostgreSQL, and Prisma.
 
