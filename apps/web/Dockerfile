@@ -12,6 +12,16 @@ RUN npm ci --workspaces --include-workspace-root
 
 COPY . .
 
+# NEXT_PUBLIC_* vars are inlined at build time — pass them as build args
+ARG NEXT_PUBLIC_API_URL=http://localhost:4000
+ARG NEXT_PUBLIC_SOCKET_URL=http://localhost:4000
+ARG NEXT_PUBLIC_RAZORPAY_KEY_ID
+ARG NEXT_PUBLIC_ISSUE_WINDOW_MINUTES=10
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_SOCKET_URL=$NEXT_PUBLIC_SOCKET_URL \
+    NEXT_PUBLIC_RAZORPAY_KEY_ID=$NEXT_PUBLIC_RAZORPAY_KEY_ID \
+    NEXT_PUBLIC_ISSUE_WINDOW_MINUTES=$NEXT_PUBLIC_ISSUE_WINDOW_MINUTES
+
 RUN npx turbo run build --filter=@instamart/web
 
 FROM node:20-bullseye-slim AS runner

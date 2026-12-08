@@ -79,13 +79,18 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        # Baked into the browser bundle at build time — must be reachable
+        # from the host browser, not the docker network
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+        NEXT_PUBLIC_SOCKET_URL: http://localhost:4000
+        NEXT_PUBLIC_RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID}
     container_name: instamart-web
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      # Server-side only (uploads rewrite resolves container-to-container)
       NEXT_PUBLIC_API_URL: http://api:4000
-      NEXT_PUBLIC_SOCKET_URL: http://api:4000
-      NEXT_PUBLIC_RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID}
     ports:
       - "3000:3000"
     depends_on:
@@ -96,12 +101,15 @@ services:
     build:
       context: .
       dockerfile: apps/admin/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+        NEXT_PUBLIC_SOCKET_URL: http://localhost:4000
     container_name: instamart-admin
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      # Server-side only (uploads rewrite resolves container-to-container)
       NEXT_PUBLIC_API_URL: http://api:4000
-      NEXT_PUBLIC_SOCKET_URL: http://api:4000
     ports:
       - "3001:3001"
     depends_on:
