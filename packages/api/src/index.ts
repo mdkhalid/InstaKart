@@ -3,6 +3,10 @@ import app from "./app";
 import { initSocket } from "./services/socket.service";
 import { prisma } from "./lib/prisma";
 import { logger } from "./utils/logger";
+import {
+  cancelStalePendingOrders,
+  startPendingOrderCleanup,
+} from "./services/pendingOrders.service";
 
 const PORT = process.env.PORT || 4000;
 
@@ -26,6 +30,12 @@ server.listen(PORT, async () => {
     await prisma.$connect();
     logger.info(`✅ API server running on http://localhost:${PORT}`);
     logger.info(` Health check: http://localhost:${PORT}/health`);
+
+    // Cancel unpaid online orders so abandoned checkouts stop holding stock.
+    startPendingOrderCleanup();
+    cancelStalePendingOrders().catch((error) => {
+      logger.error("Initial pending order cleanup failed:", error);
+    });
   } catch (error) {
     logger.error("Failed to connect to database:", error);
     process.exit(1);
