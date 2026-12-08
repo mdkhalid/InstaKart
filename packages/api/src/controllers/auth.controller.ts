@@ -119,7 +119,7 @@ export const refresh = async (req: Request, res: Response) => {
 
     const storedToken = await prisma.refreshToken.findUnique({
       where: { token },
-      include: { user: { select: { role: true } } },
+      include: { user: { select: { role: true, storeId: true } } },
     });
 
     if (!storedToken || storedToken.expiresAt < new Date()) {
@@ -129,7 +129,11 @@ export const refresh = async (req: Request, res: Response) => {
     // Delete old token (use deleteMany to avoid error if record doesn't exist)
     await prisma.refreshToken.deleteMany({ where: { id: storedToken.id } });
 
-    const newAccessToken = signAccessToken(payload.userId, storedToken.user.role);
+    const newAccessToken = signAccessToken(
+      payload.userId,
+      storedToken.user.role,
+      storedToken.user.storeId
+    );
     const newRefreshToken = signRefreshToken(payload.userId);
 
     await prisma.refreshToken.create({
