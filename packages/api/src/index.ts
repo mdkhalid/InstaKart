@@ -6,6 +6,16 @@ import { logger } from "./utils/logger";
 
 const PORT = process.env.PORT || 4000;
 
+// Fail fast on missing critical configuration in production
+if (process.env.NODE_ENV === "production") {
+  const required = ["DATABASE_URL", "JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET", "CLIENT_URL"];
+  const missing = required.filter((key) => !process.env[key]);
+  if (missing.length > 0) {
+    logger.error(`Missing required environment variables: ${missing.join(", ")}`);
+    process.exit(1);
+  }
+}
+
 const server = http.createServer(app);
 
 // Initialize Socket.io

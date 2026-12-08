@@ -1,7 +1,13 @@
 import jwt from "jsonwebtoken";
 
-const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || "fallback_access_secret_change_me";
-const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || "fallback_refresh_secret_change_me";
+const isProduction = process.env.NODE_ENV === "production";
+
+if (isProduction && (!process.env.JWT_ACCESS_SECRET || !process.env.JWT_REFRESH_SECRET)) {
+  throw new Error("JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be set in production");
+}
+
+const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || "dev_access_secret_do_not_use_in_production";
+const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || "dev_refresh_secret_do_not_use_in_production";
 
 export const signAccessToken = (userId: string, role: string, storeId?: string | null): string => {
   const payload: any = { userId, role };
