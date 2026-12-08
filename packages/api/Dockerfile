@@ -31,4 +31,5 @@ WORKDIR /app/packages/api
 
 EXPOSE 4000
 
-CMD ["node", "dist/index.js"]
+# Apply pending migrations before booting (safe no-op when up to date)
+CMD ["sh", "-c", "npm run db:deploy && node dist/index.js"]
