@@ -1,8 +1,16 @@
 {
   "globalDependencies": ["**/.env.*local"],
+  "globalEnv": ["NODE_ENV"],
   "pipeline": {
     "build": {
       "dependsOn": ["^build", "db:generate"],
+      "env": [
+        "NEXT_PUBLIC_API_URL",
+        "NEXT_PUBLIC_SOCKET_URL",
+        "NEXT_PUBLIC_RAZORPAY_KEY_ID",
+        "NEXT_PUBLIC_TAX_RATE",
+        "NEXT_PUBLIC_ISSUE_WINDOW_MINUTES"
+      ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "dev": {
@@ -12,6 +20,7 @@
     },
     "db:generate": {
       "cache": false,
+      "env": ["DATABASE_URL"],
       "outputs": ["node_modules/.prisma/client/**"]
     },
     "typecheck": {
