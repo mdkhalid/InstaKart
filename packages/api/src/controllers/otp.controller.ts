@@ -83,8 +83,16 @@ export const verifyOtp = async (req: Request, res: Response) => {
       return errorResponse(res, "Invalid or expired OTP", 400);
     }
 
-    // Mark OTP as used
-    await prisma.otp.update({ where: { id: otp.id }, data: { used: true } });
+    // Mark the OTP as used atomically. Two concurrent requests with the same
+    // code must not both succeed (updateMany only matches unused rows).
+    const claimed = await prisma.otp.updateMany({
+      where: { id: otp.id, used: false, code, expiresAt: { gte: new Date() } },
+      data: { used: true },
+    });
+
+    if (claimed.count === 0) {
+      return errorResponse(res, "Invalid or expired OTP", 400);
+    }
 
     // Find or create user — OTP acts as both registration + login for phone-first users
     const randomPassword = crypto.randomBytes(16).toString("hex");
