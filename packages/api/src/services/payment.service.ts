@@ -34,7 +34,7 @@ function getStripe() {
 export type PaymentProvider = "razorpay" | "stripe" | "cod";
 
 export function getPaymentProvider(method: PaymentMethod): PaymentProvider {
-  if (method === "RAZORPAY") return "razorpay";
+  if (method === "RAZORPAY" || method === "UPI") return "razorpay";
   if (method === "STRIPE") return "stripe";
   return "cod";
 }
@@ -112,7 +112,7 @@ export const createPaymentIntent = async (
 
 export const verifyPayment = async (
   paymentId: string,
-  orderId: string,
+  providerOrderId: string | undefined,
   method: PaymentMethod = "RAZORPAY"
 ): Promise<VerifiedPayment> => {
   const provider = getPaymentProvider(method);
@@ -123,12 +123,16 @@ export const verifyPayment = async (
 
     try {
       const payment = await rzp.payments.fetch(paymentId);
-      const isValid = payment.order_id === orderId && payment.status === "captured";
+      const isValid =
+        payment.status === "captured" &&
+        (!providerOrderId || payment.order_id === providerOrderId);
 
       return {
         success: isValid,
         paymentId: payment.id,
-        orderId: payment.order_id,
+        // Razorpay's order id differs from our DB order id — the DB id is
+        // carried in the order notes (set at intent creation)
+        orderId: payment.notes?.orderId || payment.order_id,
         amount: payment.amount / 100,
         method: "RAZORPAY",
       };
@@ -143,7 +147,7 @@ export const verifyPayment = async (
 
     try {
       const paymentIntent = await stp.paymentIntents.retrieve(paymentId);
-      const isValid = paymentIntent.metadata.orderId === orderId && paymentIntent.status === "succeeded";
+      const isValid = paymentIntent.metadata.orderId === providerOrderId && paymentIntent.status === "succeeded";
 
       return {
         success: isValid,
@@ -170,7 +174,12 @@ export const handleRazorpayWebhook = async (rawBody: Buffer, signature: string):
     .update(rawBody)
     .digest("hex");
 
-  if (expectedSignature !== signature) {
+  const expected = Buffer.from(expectedSignature, "utf8");
+  const received = Buffer.from(signature, "utf8");
+  if (
+    expected.length !== received.length ||
+    !crypto.timingSafeEqual(expected, received)
+  ) {
     return { success: false, error: "Invalid webhook signature" };
   }
 
@@ -181,7 +190,8 @@ export const handleRazorpayWebhook = async (rawBody: Buffer, signature: string):
     return {
       success: true,
       paymentId: payment.id,
-      orderId: payment.order_id,
+      // DB order id lives in the order notes (set at intent creation)
+      orderId: payment.notes?.orderId || payment.order_id,
       amount: payment.amount / 100,
       method: "RAZORPAY",
     };

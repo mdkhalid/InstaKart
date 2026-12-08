@@ -457,6 +457,15 @@ export const cancelOrder = async (req: Request, res: Response) => {
       return errorResponse(res, "Order cannot be cancelled at current status", 400);
     }
 
+    // Never cancel a captured online payment without going through a refund.
+    if (order.paymentStatus === "PAID") {
+      return errorResponse(
+        res,
+        "Paid orders cannot be cancelled online. Please contact support for a refund.",
+        400
+      );
+    }
+
     const storeId = order.storeId;
 
     const updatedOrder = await prisma.$transaction(async (tx) => {

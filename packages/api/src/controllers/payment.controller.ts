@@ -20,6 +20,10 @@ export const createPayment = async (req: Request, res: Response) => {
 
     if (!order) return errorResponse(res, "Order not found", 404);
 
+    if (order.status === "CANCELLED" || order.status === "REFUNDED") {
+      return errorResponse(res, "Cannot pay for a cancelled order", 400);
+    }
+
     if (order.paymentStatus === "PAID") {
       return errorResponse(res, "Order already paid", 400);
     }
@@ -47,17 +51,33 @@ export const createPayment = async (req: Request, res: Response) => {
 
 export const verifyPaymentStatus = async (req: Request, res: Response) => {
   try {
-    const { paymentId, orderId, method = "RAZORPAY" } = req.body;
+    const { paymentId, razorpayOrderId, orderId, method = "RAZORPAY" } = req.body;
+
+    if (!paymentId || !orderId) {
+      return errorResponse(res, "paymentId and orderId are required", 400);
+    }
 
     const order = await prisma.order.findUnique({ where: { id: orderId } });
     if (!order || order.userId !== req.user!.userId) {
       return errorResponse(res, "Order not found", 404);
     }
 
-    const result = await verifyPayment(paymentId, orderId, method as PaymentMethod);
+    if (order.status === "CANCELLED" || order.status === "REFUNDED") {
+      return errorResponse(res, "Cannot pay for a cancelled order", 400);
+    }
+
+    const result = await verifyPayment(paymentId, razorpayOrderId, method as PaymentMethod);
 
     if (!result.success) {
       return errorResponse(res, result.error || "Payment verification failed", 400);
+    }
+
+    if (result.orderId && result.orderId !== order.id) {
+      return errorResponse(res, "Payment does not belong to this order", 400);
+    }
+
+    if (result.amount != null && Math.abs(Number(order.total) - result.amount) > 0.01) {
+      return errorResponse(res, "Payment amount does not match order total", 400);
     }
 
     if (order.paymentStatus === "PAID") {
@@ -122,14 +142,26 @@ export const handleWebhook = async (req: Request, res: Response) => {
       }
 
       if (order.paymentStatus !== "PAID") {
-        await prisma.order.update({
-          where: { id: order.id },
-          data: {
-            paymentStatus: "PAID",
-            paymentId: result.paymentId,
-            status: "CONFIRMED",
-          },
-        });
+        if (order.status === "CANCELLED" || order.status === "REFUNDED") {
+          // Money was captured after the order was cancelled. Record the
+          // payment but do not revive the order; it needs a manual refund.
+          logger.warn(
+            `Payment captured for cancelled order ${order.id}; refund required`
+          );
+          await prisma.order.update({
+            where: { id: order.id },
+            data: { paymentStatus: "PAID", paymentId: result.paymentId },
+          });
+        } else {
+          await prisma.order.update({
+            where: { id: order.id },
+            data: {
+              paymentStatus: "PAID",
+              paymentId: result.paymentId,
+              status: "CONFIRMED",
+            },
+          });
+        }
       }
     }
 
