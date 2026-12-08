@@ -13,6 +13,9 @@ const transporter = nodemailer.createTransport({
 
 const EMAIL_FROM = process.env.EMAIL_FROM || "noreply@instamart.com";
 
+// CLIENT_URL may be a comma-separated origin list (CORS); links use the first one
+const CLIENT_URL = (process.env.CLIENT_URL || "http://localhost:3000").split(",")[0].trim();
+
 interface EmailOptions {
   to: string;
   subject: string;
@@ -43,7 +46,7 @@ export const sendWelcomeEmail = async (email: string, firstName: string) => {
         <p>Hi ${firstName},</p>
         <p>Thank you for signing up with InstaCart. We're excited to have you!</p>
         <p>Start shopping now and get your groceries delivered to your doorstep.</p>
-        <a href="${process.env.CLIENT_URL || "http://localhost:3000"}"
+        <a href="${CLIENT_URL}"
            style="display: inline-block; padding: 12px 24px; background-color: #16a34a; color: white; text-decoration: none; border-radius: 6px;">
           Start Shopping
         </a>
@@ -53,7 +56,7 @@ export const sendWelcomeEmail = async (email: string, firstName: string) => {
 };
 
 export const sendPasswordResetEmail = async (email: string, resetToken: string) => {
-  const resetUrl = `${process.env.CLIENT_URL || "http://localhost:3000"}/reset-password/${resetToken}`;
+  const resetUrl = `${CLIENT_URL}/reset-password/${resetToken}`;
   await sendEmail({
     to: email,
     subject: "Reset Your InstaCart Password",
