@@ -451,7 +451,7 @@ export default function OrderDetailPage() {
                   )}
                   . For help with this order, please{" "}
                   <a
-                    href="mailto:support@instacart.com"
+                    href="mailto:support@instakart.com"
                     className="text-primary-600 hover:underline font-medium"
                   >
                     contact support
@@ -519,7 +519,7 @@ export default function OrderDetailPage() {
                         <CheckCircle2 className="h-4 w-4" />
                         Refund of {formatPrice(Number(issue.refundAmount))} via{" "}
                         {issue.refundMethod === "WALLET"
-                          ? "InstaCart wallet"
+                          ? "InstaKart wallet"
                           : "original payment"}
                         {issue.status === "AUTO_APPROVED" && " (within 24h)"}
                       </div>

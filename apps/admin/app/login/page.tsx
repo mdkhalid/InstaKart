@@ -46,7 +46,7 @@ export default function AdminLoginPage() {
         <div className="text-center mb-6">
           <Package className="h-10 w-10 text-primary-600 mx-auto mb-2" />
           <h1 className="text-xl font-bold">Admin Login</h1>
-          <p className="text-sm text-gray-500">InstaCart Admin Panel</p>
+          <p className="text-sm text-gray-500">InstaKart Admin Panel</p>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

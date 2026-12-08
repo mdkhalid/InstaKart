@@ -68,7 +68,7 @@ export default function RegisterPage() {
         <div className="text-center mb-8">
           <Package className="h-12 w-12 text-primary-600 mx-auto mb-2" />
           <h1 className="text-2xl font-bold text-gray-900">Create an account</h1>
-          <p className="text-gray-500 mt-1">Join InstaCart for instant grocery delivery</p>
+          <p className="text-gray-500 mt-1">Join InstaKart for instant grocery delivery</p>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-xl shadow-sm border p-6 space-y-4">

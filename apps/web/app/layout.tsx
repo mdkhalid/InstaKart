@@ -8,7 +8,7 @@ import { StoreInit } from "@/components/StoreInit";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "InstaCart - Instant Grocery Delivery",
+  title: "InstaKart - Instant Grocery Delivery",
   description: "Get your groceries delivered in minutes",
 };
 

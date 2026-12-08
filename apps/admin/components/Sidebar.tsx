@@ -65,7 +65,7 @@ export function Sidebar() {
       <div className="p-6">
         <Link href="/dashboard" className="flex items-center space-x-2">
           <Package className="h-8 w-8 text-primary-400" />
-          <span className="text-xl font-bold">InstaCart</span>
+          <span className="text-xl font-bold">InstaKart</span>
         </Link>
         <p className="text-gray-400 text-xs mt-1">
           {isSuperAdmin ? "Super Admin" : "Store Admin"}

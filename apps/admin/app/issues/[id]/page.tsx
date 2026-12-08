@@ -71,7 +71,7 @@ export default function IssueDetailPage() {
       title: action === "approve" ? "Approve refund?" : "Reject issue?",
       message:
         action === "approve"
-          ? `Refund of ₹${refundAmount} will be initiated to the customer's ${refundMethod === "WALLET" ? "InstaCart wallet" : "original payment method"}.`
+          ? `Refund of ₹${refundAmount} will be initiated to the customer's ${refundMethod === "WALLET" ? "InstaKart wallet" : "original payment method"}.`
           : "The customer's issue will be marked as rejected. They'll be able to contact support for further help.",
       confirmText: action === "approve" ? "Approve & Refund" : "Reject",
       variant: action === "approve" ? "primary" : "danger",
@@ -285,7 +285,7 @@ export default function IssueDetailPage() {
                       {formatPrice(Number(issue.refundAmount))}
                     </p>
                     <p className="text-xs text-gray-600 mt-1">
-                      via {issue.refundMethod === "WALLET" ? "InstaCart wallet" : "original payment"}
+                      via {issue.refundMethod === "WALLET" ? "InstaKart wallet" : "original payment"}
                     </p>
                   </div>
                 )}
@@ -330,7 +330,7 @@ export default function IssueDetailPage() {
                     onChange={(e) => setRefundMethod(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary-500"
                   >
-                    <option value="WALLET">InstaCart Wallet (instant)</option>
+                    <option value="WALLET">InstaKart Wallet (instant)</option>
                     <option value="ORIGINAL">Original payment (3-5 days)</option>
                   </select>
                 </div>

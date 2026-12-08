@@ -9,7 +9,7 @@ export function Footer() {
           <div>
             <div className="flex items-center space-x-2 mb-4">
               <Package className="h-6 w-6 text-primary-500" />
-              <span className="text-lg font-bold text-white">InstaCart</span>
+              <span className="text-lg font-bold text-white">InstaKart</span>
             </div>
             <p className="text-sm">Your instant grocery delivery partner. Fresh, fast, and reliable.</p>
           </div>
@@ -39,7 +39,7 @@ export function Footer() {
           </div>
         </div>
         <div className="border-t border-gray-800 mt-8 pt-8 text-center text-sm">
-          <p>&copy; {new Date().getFullYear()} InstaCart. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} InstaKart. All rights reserved.</p>
         </div>
       </div>
     </footer>

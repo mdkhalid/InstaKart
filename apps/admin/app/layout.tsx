@@ -3,8 +3,8 @@ import "./globals.css";
 import { AdminShell } from "@/components/AdminShell";
 
 export const metadata: Metadata = {
-  title: "InstaCart Admin",
-  description: "InstaCart Admin Panel",
+  title: "InstaKart Admin",
+  description: "InstaKart Admin Panel",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
