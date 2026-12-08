@@ -7,7 +7,7 @@ import { logger } from "../utils/logger";
 
 
 function generateOtp(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
 /**
@@ -38,8 +38,10 @@ export const sendOtp = async (req: Request, res: Response) => {
       data: { phone, code, expiresAt },
     });
 
-    // In development, log the OTP
-    logger.info(`OTP for ${phone}: ${code}`);
+    // In development, log the OTP (never log it in production)
+    if (process.env.NODE_ENV !== "production") {
+      logger.info(`OTP for ${phone}: ${code}`);
+    }
 
     // Return OTP in dev mode (no SMS gateway configured)
     const isDev = process.env.NODE_ENV !== "production";
@@ -66,14 +68,18 @@ export const verifyOtp = async (req: Request, res: Response) => {
     const otp = await prisma.otp.findFirst({
       where: {
         phone,
-        code,
         used: false,
         expiresAt: { gte: new Date() },
       },
       orderBy: { createdAt: "desc" },
     });
 
-    if (!otp) {
+    if (!otp || otp.attempts >= 5) {
+      return errorResponse(res, "Invalid or expired OTP", 400);
+    }
+
+    if (otp.code !== code) {
+      await prisma.otp.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
       return errorResponse(res, "Invalid or expired OTP", 400);
     }
 
