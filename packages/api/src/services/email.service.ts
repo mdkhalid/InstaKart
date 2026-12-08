@@ -25,7 +25,7 @@ interface EmailOptions {
 export const sendEmail = async ({ to, subject, html }: EmailOptions) => {
   try {
     await transporter.sendMail({
-      from: `"InstaCart" <${EMAIL_FROM}>`,
+      from: `"InstaKart" <${EMAIL_FROM}>`,
       to,
       subject,
       html,
@@ -39,12 +39,12 @@ export const sendEmail = async ({ to, subject, html }: EmailOptions) => {
 export const sendWelcomeEmail = async (email: string, firstName: string) => {
   await sendEmail({
     to: email,
-    subject: "Welcome to InstaCart!",
+    subject: "Welcome to InstaKart!",
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h1 style="color: #16a34a;">Welcome to InstaCart!</h1>
+        <h1 style="color: #16a34a;">Welcome to InstaKart!</h1>
         <p>Hi ${firstName},</p>
-        <p>Thank you for signing up with InstaCart. We're excited to have you!</p>
+        <p>Thank you for signing up with InstaKart. We're excited to have you!</p>
         <p>Start shopping now and get your groceries delivered to your doorstep.</p>
         <a href="${CLIENT_URL}"
            style="display: inline-block; padding: 12px 24px; background-color: #16a34a; color: white; text-decoration: none; border-radius: 6px;">
@@ -59,7 +59,7 @@ export const sendPasswordResetEmail = async (email: string, resetToken: string) 
   const resetUrl = `${CLIENT_URL}/reset-password/${resetToken}`;
   await sendEmail({
     to: email,
-    subject: "Reset Your InstaCart Password",
+    subject: "Reset Your InstaKart Password",
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #16a34a;">Reset Your Password</h2>

@@ -180,7 +180,7 @@ export async function checkAndNotifyLowStock(storeId?: string | null) {
             <tbody>${rows}</tbody>
           </table>
           <p style="margin-top: 16px; font-size: 12px; color: #9ca3af;">
-            This is an automated alert from InstaCart. Restock these items to avoid order cancellations.
+            This is an automated alert from InstaKart. Restock these items to avoid order cancellations.
           </p>
         </div>
       </div>

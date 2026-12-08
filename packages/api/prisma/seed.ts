@@ -29,16 +29,34 @@ function loadCategoryImageManifest(): Map<string, { url: string; name: string }>
 }
 
 async function main() {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  // Never (re)seed a production database by accident — this script creates a
+  // super-admin and demo data.
+  if (isProduction && process.env.ALLOW_PROD_SEED !== "true") {
+    console.error(
+      "Refusing to seed with NODE_ENV=production. Set ALLOW_PROD_SEED=true if you really mean it."
+    );
+    process.exit(1);
+  }
+
+  const adminEmail = (process.env.ADMIN_EMAIL || "admin@instamart.com").toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD || "Admin@123";
+
+  if (isProduction && (!process.env.ADMIN_PASSWORD || adminPassword === "Admin@123")) {
+    throw new Error("Set a strong ADMIN_PASSWORD before seeding production");
+  }
+
   const imageManifest = loadImageManifest();
   const categoryImageManifest = loadCategoryImageManifest();
   console.log(`📸 Loaded ${imageManifest.size} product images, ${categoryImageManifest.size} category images`);
   // Admin user
   await prisma.user.upsert({
-    where: { email: "admin@instamart.com" },
+    where: { email: adminEmail },
     update: {},
     create: {
-      email: "admin@instamart.com",
-      passwordHash: await bcrypt.hash("Admin@123", 12),
+      email: adminEmail,
+      passwordHash: await bcrypt.hash(adminPassword, 12),
       firstName: "Super",
       lastName: "Admin",
       role: "SUPER_ADMIN",
@@ -46,19 +64,21 @@ async function main() {
     },
   });
 
-  // Customer user
-  await prisma.user.upsert({
-    where: { email: "customer@example.com" },
-    update: {},
-    create: {
-      email: "customer@example.com",
-      passwordHash: await bcrypt.hash("Customer@123", 12),
-      firstName: "John",
-      lastName: "Doe",
-      role: "CUSTOMER",
-      isEmailVerified: true,
-    },
-  });
+  // Demo customer — development only.
+  if (!isProduction) {
+    await prisma.user.upsert({
+      where: { email: "customer@example.com" },
+      update: {},
+      create: {
+        email: "customer@example.com",
+        passwordHash: await bcrypt.hash("Customer@123", 12),
+        firstName: "John",
+        lastName: "Doe",
+        role: "CUSTOMER",
+        isEmailVerified: true,
+      },
+    });
+  }
 
   // Categories
   const categories = [
