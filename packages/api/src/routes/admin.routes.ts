@@ -21,6 +21,16 @@ import {
 
 const router = Router();
 
+// Delivery agent self-service endpoints (mobile app). Registered before the
+// admin guard because DELIVERY_AGENT users are not admins; each controller
+// resolves the caller's own DeliveryPerson row from req.user.userId.
+router.get("/delivery-persons/me", authenticate, getMyProfile);
+router.get("/delivery-persons/me/assignments", authenticate, getMyAssignments);
+router.get("/delivery-persons/me/stats", authenticate, getMyStats);
+router.get("/delivery-persons/me/activity", authenticate, getMyActivity);
+router.put("/delivery-persons/me/location", authenticate, updateMyLocation);
+router.put("/delivery-persons/me/status", authenticate, toggleMyStatus);
+
 router.use(authenticate, requireAdmin);
 
 // ── Store-scoped routes (accessible by SUPER_ADMIN and STORE_ADMIN) ──
@@ -54,13 +64,6 @@ router.put("/coupons/:id", requireSuperAdmin, updateCoupon);
 router.delete("/coupons/:id", requireSuperAdmin, deleteCoupon);
 
 // ── Delivery Management (store-scoped) ──
-// Agent Self-Service (mobile app)
-router.get("/delivery-persons/me", getMyProfile);
-router.get("/delivery-persons/me/assignments", getMyAssignments);
-router.get("/delivery-persons/me/stats", getMyStats);
-router.get("/delivery-persons/me/activity", getMyActivity);
-router.put("/delivery-persons/me/location", updateMyLocation);
-router.put("/delivery-persons/me/status", toggleMyStatus);
 router.get("/delivery-persons", listDeliveryPersons);
 router.get("/delivery-persons/available", getAvailableDeliveryPersons);
 router.get("/delivery-persons/stats", getDeliveryStats);

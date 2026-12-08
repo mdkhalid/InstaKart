@@ -786,7 +786,22 @@ export const updateMyLocation = async (req: Request, res: Response) => {
     if (!userId) return errorResponse(res, "Unauthorized", 401);
 
     const { lat, lng } = req.body;
-    if (!lat || !lng) return errorResponse(res, "Latitude and longitude are required", 400);
+    if (lat == null || lng == null) {
+      return errorResponse(res, "Latitude and longitude are required", 400);
+    }
+
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      return errorResponse(res, "Invalid latitude or longitude", 400);
+    }
 
     const person = await prisma.deliveryPerson.findUnique({ where: { userId }, select: { id: true } });
     if (!person) return errorResponse(res, "Delivery profile not found", 404);
@@ -794,8 +809,8 @@ export const updateMyLocation = async (req: Request, res: Response) => {
     await prisma.deliveryPerson.update({
       where: { id: person.id },
       data: {
-        currentLat: lat,
-        currentLng: lng,
+        currentLat: latitude,
+        currentLng: longitude,
         lastLocationAt: new Date(),
       },
     });
