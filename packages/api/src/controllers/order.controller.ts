@@ -118,15 +118,33 @@ export const createOrder = async (req: Request, res: Response) => {
       let discount = 0;
       if (couponCode) {
         const coupon = await tx.coupon.findUnique({ where: { code: couponCode.toUpperCase() } });
-        if (coupon && coupon.isActive && (!coupon.expiresAt || coupon.expiresAt > new Date()) && (!coupon.minOrderAmount || subtotal >= Number(coupon.minOrderAmount)) && (!coupon.usageLimit || coupon.usedCount < coupon.usageLimit)) {
-          discount = coupon.discountType === "PERCENTAGE"
-            ? Math.min(subtotal * Number(coupon.discountValue) / 100, Number(coupon.maxDiscount || Infinity))
-            : Number(coupon.discountValue);
-          await tx.coupon.update({
-            where: { id: coupon.id },
-            data: { usedCount: { increment: 1 } },
-          });
+        const isValid =
+          coupon &&
+          coupon.isActive &&
+          (!coupon.expiresAt || coupon.expiresAt > new Date()) &&
+          (!coupon.minOrderAmount || subtotal >= Number(coupon.minOrderAmount)) &&
+          (!coupon.usageLimit || coupon.usedCount < coupon.usageLimit);
+
+        // Never silently drop a coupon the customer saw at checkout: the
+        // payment amount would then be higher than the displayed total.
+        if (!coupon || !isValid) {
+          throw new CheckoutError("This coupon is no longer valid. Please remove it and try again.");
         }
+
+        const rawDiscount =
+          coupon.discountType === "PERCENTAGE"
+            ? (subtotal * Number(coupon.discountValue)) / 100
+            : Number(coupon.discountValue);
+        const cappedDiscount =
+          coupon.discountType === "PERCENTAGE" && coupon.maxDiscount
+            ? Math.min(rawDiscount, Number(coupon.maxDiscount))
+            : rawDiscount;
+        discount = Math.max(0, Math.min(cappedDiscount, subtotal));
+
+        await tx.coupon.update({
+          where: { id: coupon.id },
+          data: { usedCount: { increment: 1 } },
+        });
       }
 
       const tax = (subtotal - discount) * TAX_RATE;
