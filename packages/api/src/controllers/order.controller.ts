@@ -10,6 +10,15 @@ const FREE_DELIVERY_THRESHOLD = Number(process.env.FREE_DELIVERY_THRESHOLD) || 4
 const DELIVERY_FEE = Number(process.env.DELIVERY_FEE) || 40;
 const TAX_RATE = Number(process.env.TAX_RATE) || 0.05;
 
+/** Thrown inside checkout transactions; mapped to a 4xx client response. */
+class CheckoutError extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
 /** Pick the price/stock source: StoreProduct when storeId known, else Product. */
 function buildItemMeta(product: any, sp: any) {
   return {
@@ -87,26 +96,9 @@ export const createOrder = async (req: Request, res: Response) => {
       });
     }
 
-    // Calculate totals
+    // Calculate totals (discount/tax/total are finalized inside the checkout transaction)
     const subtotal = orderItems.reduce((sum: number, item: any) => sum + Number(item.totalPrice), 0);
     const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
-
-    let discount = 0;
-    if (couponCode) {
-      const coupon = await prisma.coupon.findUnique({ where: { code: couponCode.toUpperCase() } });
-      if (coupon && coupon.isActive && (!coupon.expiresAt || coupon.expiresAt > new Date()) && (!coupon.minOrderAmount || subtotal >= Number(coupon.minOrderAmount))) {
-        discount = coupon.discountType === "PERCENTAGE"
-          ? Math.min(subtotal * Number(coupon.discountValue) / 100, Number(coupon.maxDiscount || Infinity))
-          : Number(coupon.discountValue);
-        await prisma.coupon.update({
-          where: { id: coupon.id },
-          data: { usedCount: { increment: 1 } },
-        });
-      }
-    }
-
-    const tax = (subtotal - discount) * TAX_RATE;
-    const total = subtotal + deliveryFee - discount + tax;
 
     const year = new Date().getFullYear();
     const estimatedDelivery = preferredDelivery
@@ -122,26 +114,52 @@ export const createOrder = async (req: Request, res: Response) => {
       });
       const orderNumber = `IM-${year}-${String(counter.lastValue).padStart(5, "0")}`;
 
-      // Decrement stock (from StoreProduct or Product)
+      // Apply coupon (usageLimit enforced here so concurrent checkouts can't exceed it)
+      let discount = 0;
+      if (couponCode) {
+        const coupon = await tx.coupon.findUnique({ where: { code: couponCode.toUpperCase() } });
+        if (coupon && coupon.isActive && (!coupon.expiresAt || coupon.expiresAt > new Date()) && (!coupon.minOrderAmount || subtotal >= Number(coupon.minOrderAmount)) && (!coupon.usageLimit || coupon.usedCount < coupon.usageLimit)) {
+          discount = coupon.discountType === "PERCENTAGE"
+            ? Math.min(subtotal * Number(coupon.discountValue) / 100, Number(coupon.maxDiscount || Infinity))
+            : Number(coupon.discountValue);
+          await tx.coupon.update({
+            where: { id: coupon.id },
+            data: { usedCount: { increment: 1 } },
+          });
+        }
+      }
+
+      const tax = (subtotal - discount) * TAX_RATE;
+      const total = subtotal + deliveryFee - discount + tax;
+
+      // Decrement stock conditionally (from StoreProduct or Product) to prevent oversell
       for (const item of fullCart!.items) {
         const p = item.product as any;
         const sp = storeId ? p.storeProducts?.[0] : null;
 
         if (storeId && sp) {
+          const decremented = await tx.storeProduct.updateMany({
+            where: { storeId, productId: p.id, stock: { gte: item.quantity } },
+            data: { stock: { decrement: item.quantity } },
+          });
+          if (decremented.count === 0) throw new CheckoutError(`Insufficient stock for ${p.name}`);
+          const after = await tx.storeProduct.findUnique({
+            where: { storeId_productId: { storeId, productId: p.id } },
+          });
           await tx.storeProduct.update({
             where: { storeId_productId: { storeId, productId: p.id } },
-            data: {
-              stock: { decrement: item.quantity },
-              isAvailable: { set: sp.stock - item.quantity > 0 },
-            },
+            data: { isAvailable: after!.stock > 0 },
           });
         } else {
+          const decremented = await tx.product.updateMany({
+            where: { id: p.id, stock: { gte: item.quantity } },
+            data: { stock: { decrement: item.quantity } },
+          });
+          if (decremented.count === 0) throw new CheckoutError(`Insufficient stock for ${p.name}`);
+          const after = await tx.product.findUnique({ where: { id: p.id } });
           await tx.product.update({
             where: { id: p.id },
-            data: {
-              stock: { decrement: item.quantity },
-              isAvailable: { set: p.stock - item.quantity > 0 },
-            },
+            data: { isAvailable: after!.stock > 0 },
           });
         }
       }
@@ -210,7 +228,7 @@ export const createOrder = async (req: Request, res: Response) => {
         user.firstName,
         order.orderNumber,
         orderItems.map((i: any) => ({ name: i.productName, quantity: i.quantity, price: Number(i.unitPrice) })),
-        Number(total),
+        Number(order.total),
         estimatedDelivery.toISOString()
       ).catch(() => {});
     }
@@ -231,6 +249,9 @@ export const createOrder = async (req: Request, res: Response) => {
       total: Number(order.total),
     }, "Order placed successfully", 201);
   } catch (error) {
+    if (error instanceof CheckoutError) {
+      return errorResponse(res, error.message, error.status);
+    }
     logger.error("Create order error:", error);
     return errorResponse(res, "Failed to create order", 500);
   }
