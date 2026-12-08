@@ -11,6 +11,10 @@ export function cn(...inputs: ClassValue[]) {
 // values. Keep in sync with order.controller.ts.
 export const FREE_DELIVERY_THRESHOLD = 499;
 export const DELIVERY_FEE = 40;
+// Mirrors TAX_RATE in packages/api/src/controllers/order.controller.ts.
+// NEXT_PUBLIC_TAX_RATE lets a deployment keep the checkout preview in sync
+// with the server-side rate.
+export const TAX_RATE = Number(process.env.NEXT_PUBLIC_TAX_RATE) || 0.05;
 
 export function formatPrice(price: number): string {
   return new Intl.NumberFormat("en-IN", {

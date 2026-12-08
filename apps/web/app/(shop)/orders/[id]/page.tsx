@@ -17,6 +17,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useSocket } from "@/hooks/useSocket";
 import api from "@/lib/api";
+import { payForOrder } from "@/lib/payments";
 import toast from "react-hot-toast";
 import Link from "next/link";
 
@@ -46,10 +47,11 @@ const ISSUE_STATUS_VARIANT: Record<string, "default" | "success" | "warning" | "
 export default function OrderDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [issues, setIssues] = useState<any[]>([]);
   const [issueWindow, setIssueWindow] = useState<{ canReportNew: boolean; windowExpiresAt: string | null; windowMinutes: number }>({ canReportNew: false, windowExpiresAt: null, windowMinutes: 10 });
   const [showIssueModal, setShowIssueModal] = useState(false);
@@ -166,6 +168,28 @@ export default function OrderDetailPage() {
     }
   };
 
+  const handlePay = async () => {
+    setPaying(true);
+    try {
+      await payForOrder({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        method: order.paymentMethod,
+        prefill: {
+          name: user?.firstName || "",
+          email: user?.email || "",
+          contact: user?.phone || "",
+        },
+      });
+      toast.success("Payment successful");
+      await fetchOrder();
+    } catch (err: any) {
+      toast.error(err.message || "Payment failed");
+    } finally {
+      setPaying(false);
+    }
+  };
+
   if (loading) {
     return (
       <>
@@ -182,6 +206,12 @@ export default function OrderDetailPage() {
   if (!order) return null;
 
   const canCancel = ["PENDING", "CONFIRMED"].includes(order.status);
+  // Online payments create the order as PENDING; let the customer finish
+  // payment if they dismissed the gateway or the verification failed.
+  const canPay =
+    order.status === "PENDING" &&
+    order.paymentStatus !== "PAID" &&
+    order.paymentMethod !== "COD";
   const isDelivered = order.status === "DELIVERED";
 
   // Compute the issue-reporting window client-side from order.deliveredAt
@@ -321,9 +351,19 @@ export default function OrderDetailPage() {
         <div className="bg-white border rounded-xl p-6 mb-6">
           <div className="flex items-start space-x-3">
             <CreditCard className="h-5 w-5 text-gray-400 mt-0.5" />
-            <div>
+            <div className="flex-1">
               <p className="text-sm"><span className="font-medium">Payment:</span> {order.paymentMethod}</p>
               <Badge variant={order.paymentStatus === "PAID" ? "success" : "warning"}>{order.paymentStatus}</Badge>
+              {canPay && (
+                <div className="mt-3">
+                  <p className="text-xs text-amber-700 mb-2">
+                    This order is awaiting payment. Complete it to confirm your order.
+                  </p>
+                  <Button size="sm" onClick={handlePay} loading={paying}>
+                    Complete Payment
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>

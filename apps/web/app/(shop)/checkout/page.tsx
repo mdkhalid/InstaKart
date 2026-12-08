@@ -7,11 +7,12 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatPrice, FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from "@/lib/utils";
+import { formatPrice, FREE_DELIVERY_THRESHOLD, DELIVERY_FEE, TAX_RATE } from "@/lib/utils";
 import { useCartStore } from "@/stores/cartStore";
 import { useWishlistStore } from "@/stores/wishlistStore";
 import { useAuthStore } from "@/stores/authStore";
 import api, { trackEvent } from "@/lib/api";
+import { payForOrder } from "@/lib/payments";
 import toast from "react-hot-toast";
 import { LoginModal } from "@/components/auth/LoginModal";
 
@@ -99,11 +100,39 @@ export default function CheckoutPage() {
         estimatedDelivery: deliveryMode === "schedule" && selectedSlot ? selectedSlot : undefined,
       });
 
+      // The order has been created and the server cart cleared, so clear the
+      // local cart immediately. Otherwise a failed/cancelled online payment
+      // would leave the items in the browser and syncing them back could
+      // create a duplicate order.
+      clearCart();
+
+      // Step 2.5: Online payment (Razorpay handles UPI + cards + netbanking)
+      if (paymentMethod !== "COD") {
+        try {
+          await payForOrder({
+            orderId: data.data.id,
+            orderNumber: data.data.orderNumber,
+            method: paymentMethod,
+            prefill: {
+              name: user?.firstName || "",
+              email: user?.email || "",
+              contact: user?.phone || "",
+            },
+          });
+        } catch (paymentError: any) {
+          setOrderStep(null);
+          toast.error(
+            `${paymentError.message || "Payment not completed"} — order saved as pending`
+          );
+          router.push(`/orders/${data.data.id}`);
+          return;
+        }
+      }
+
       // Step 3: Completed
       setOrderStep('completed');
       trackEvent("checkout_complete", undefined, { itemCount: items.length, total: grandTotal, paymentMethod });
       toast.success("Order placed successfully!");
-      clearCart();
       // Refresh wishlist so the UI stops showing items the user just bought
       fetchWishlist().catch(() => {});
       // Brief pause to show the completed state before redirect
@@ -179,7 +208,10 @@ export default function CheckoutPage() {
 
   const discount = subtotal() - total();
   const deliveryFee = subtotal() >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
-  const grandTotal = total() + deliveryFee;
+  // Matches the server calculation in createOrder: tax is charged on the
+  // discounted subtotal, then delivery is added.
+  const tax = Math.max(0, total()) * TAX_RATE;
+  const grandTotal = total() + deliveryFee + tax;
 
   return (
     <>
@@ -431,6 +463,10 @@ export default function CheckoutPage() {
                 <div className="flex justify-between">
                   <span className="text-gray-500">Delivery</span>
                   <span>{deliveryFee === 0 ? "Free" : formatPrice(deliveryFee)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Tax</span>
+                  <span>{formatPrice(tax)}</span>
                 </div>
                 <div className="flex justify-between font-semibold text-base pt-2 border-t mt-2">
                   <span>Total</span>
