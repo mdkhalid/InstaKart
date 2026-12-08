@@ -54,3 +54,15 @@ const shutdown = async () => {
 
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
+
+// Never let an unhandled error take the process down silently. An uncaught
+// exception leaves the process in an undefined state, so log it and exit;
+// the process manager / container restart policy brings us back up.
+process.on("unhandledRejection", (reason) => {
+  logger.error("Unhandled promise rejection:", reason);
+});
+
+process.on("uncaughtException", (error) => {
+  logger.error("Uncaught exception:", error);
+  process.exit(1);
+});

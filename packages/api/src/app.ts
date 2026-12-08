@@ -81,6 +81,14 @@ app.use("/api/v1/suggestions", suggestionRoutes);
 app.use("/api/v1/upload", uploadRoutes);
 app.use("/api/v1/stores", storeRoutes);
 
+// Unknown route
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `Route not found: ${req.method} ${req.originalUrl}`,
+  });
+});
+
 // Error handler (must be last)
 app.use(errorHandler);
 
