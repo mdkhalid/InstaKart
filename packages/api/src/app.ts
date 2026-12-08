@@ -38,7 +38,18 @@ app.use(
 app.use(rateLimiter);
 
 // Parsing
-app.use(express.json({ limit: "10mb" }));
+// Payment webhooks must see the exact raw body (signature verification),
+// so we capture it before JSON parsing for the webhook route only.
+app.use(
+  express.json({
+    limit: "10mb",
+    verify: (req: any, _res, buf) => {
+      if (req.originalUrl.startsWith("/api/v1/payments/webhook")) {
+        req.rawBody = Buffer.from(buf);
+      }
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 

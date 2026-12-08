@@ -3,6 +3,7 @@ config();
 
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID;
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
+const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET;
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
 const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
 
@@ -159,19 +160,21 @@ export const verifyPayment = async (
   return { success: false, error: `Unsupported payment method: ${method}` };
 };
 
-export const handleRazorpayWebhook = async (body: any, signature: string): Promise<VerifiedPayment | null> => {
-  const rzp = getRazorpay();
-  if (!rzp) throw new Error("Razorpay not configured");
+export const handleRazorpayWebhook = async (rawBody: Buffer, signature: string): Promise<VerifiedPayment | null> => {
+  const webhookSecret = RAZORPAY_WEBHOOK_SECRET || RAZORPAY_KEY_SECRET;
+  if (!webhookSecret) throw new Error("Razorpay not configured: set RAZORPAY_WEBHOOK_SECRET or RAZORPAY_KEY_SECRET");
 
   const crypto = require("crypto");
   const expectedSignature = crypto
-    .createHmac("sha256", RAZORPAY_KEY_SECRET!)
-    .update(JSON.stringify(body))
+    .createHmac("sha256", webhookSecret)
+    .update(rawBody)
     .digest("hex");
 
   if (expectedSignature !== signature) {
     return { success: false, error: "Invalid webhook signature" };
   }
+
+  const body = JSON.parse(rawBody.toString("utf8"));
 
   if (body.event === "payment.captured") {
     const payment = body.payload.payment.entity;
@@ -187,13 +190,14 @@ export const handleRazorpayWebhook = async (body: any, signature: string): Promi
   return null;
 };
 
-export const handleStripeWebhook = async (body: any, signature: string): Promise<VerifiedPayment | null> => {
+export const handleStripeWebhook = async (rawBody: Buffer, signature: string): Promise<VerifiedPayment | null> => {
   const stp = getStripe();
   if (!stp) throw new Error("Stripe not configured");
+  if (!STRIPE_WEBHOOK_SECRET) throw new Error("Stripe not configured: set STRIPE_WEBHOOK_SECRET");
 
   let event;
   try {
-    event = stp.webhooks.constructEvent(body, signature, STRIPE_WEBHOOK_SECRET!);
+    event = stp.webhooks.constructEvent(rawBody, signature, STRIPE_WEBHOOK_SECRET);
   } catch (err: any) {
     return { success: false, error: `Webhook signature verification failed: ${err.message}` };
   }

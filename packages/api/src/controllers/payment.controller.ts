@@ -80,12 +80,17 @@ export const handleWebhook = async (req: Request, res: Response) => {
       return errorResponse(res, "Missing signature header", 400);
     }
 
+    const rawBody = (req as any).rawBody as Buffer | undefined;
+    if (!rawBody) {
+      return errorResponse(res, "Webhook body unavailable", 400);
+    }
+
     let result: any = null;
 
     if (req.headers["x-razorpay-signature"]) {
-      result = await handleRazorpayWebhook(req.body, signature as string);
+      result = await handleRazorpayWebhook(rawBody, signature as string);
     } else if (req.headers["stripe-signature"]) {
-      result = await handleStripeWebhook(req.body, signature as string);
+      result = await handleStripeWebhook(rawBody, signature as string);
     }
 
     if (!result) {
@@ -93,14 +98,30 @@ export const handleWebhook = async (req: Request, res: Response) => {
     }
 
     if (result.success && result.orderId) {
-      await prisma.order.update({
-        where: { id: result.orderId },
-        data: {
-          paymentStatus: "PAID",
-          paymentId: result.paymentId,
-          status: "CONFIRMED",
-        },
-      });
+      const order = await prisma.order.findUnique({ where: { id: result.orderId } });
+
+      if (!order) {
+        logger.warn(`Webhook for unknown order: ${result.orderId}`);
+        return successResponse(res, null, "Webhook received (order not found)");
+      }
+
+      if (result.amount != null && Math.abs(Number(order.total) - result.amount) > 0.01) {
+        logger.warn(
+          `Webhook amount mismatch for order ${order.id}: expected ${order.total}, got ${result.amount}`
+        );
+        return successResponse(res, null, "Webhook received (amount mismatch)");
+      }
+
+      if (order.paymentStatus !== "PAID") {
+        await prisma.order.update({
+          where: { id: order.id },
+          data: {
+            paymentStatus: "PAID",
+            paymentId: result.paymentId,
+            status: "CONFIRMED",
+          },
+        });
+      }
     }
 
     return successResponse(res, result, "Webhook processed");
