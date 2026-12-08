@@ -102,8 +102,10 @@ export const createOrderIssue = async (req: Request, res: Response) => {
       },
     });
 
-    // For auto-approved issues, update order payment status
-    if (isAutoApprove) {
+    // For auto-approved issues, only mark the order refunded when the whole
+    // order amount was claimed. A partial item refund must leave the order's
+    // payment status alone; the refund amount is tracked on the issue.
+    if (isAutoApprove && claimAmount >= Number(order.total)) {
       await prisma.order.update({
         where: { id: orderId },
         data: { paymentStatus: "REFUNDED" },
@@ -274,6 +276,7 @@ export const resolveIssue = async (req: Request, res: Response) => {
     const { id } = req.params;
     const { action, refundAmount, refundMethod, adminNotes } = req.body;
     const adminId = req.user!.userId;
+    const storeId = getEffectiveStoreId(req);
 
     if (!["approve", "reject"].includes(action)) {
       return errorResponse(res, "Invalid action. Use 'approve' or 'reject'", 400);
@@ -284,6 +287,12 @@ export const resolveIssue = async (req: Request, res: Response) => {
       include: { order: true },
     });
     if (!issue) return errorResponse(res, "Issue not found", 404);
+
+    // STORE_ADMIN can only resolve issues from their own store's orders.
+    if (storeId && issue.order.storeId !== storeId) {
+      return errorResponse(res, "Issue not found", 404);
+    }
+
     if (["RESOLVED", "REJECTED", "APPROVED"].includes(issue.status)) {
       return errorResponse(res, "Issue already resolved", 400);
     }
