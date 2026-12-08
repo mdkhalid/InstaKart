@@ -1,7 +1,9 @@
 import axios from "axios";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
 const api = axios.create({
-  baseURL: `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/api/v1`,
+  baseURL: `${API_URL}/api/v1`,
   withCredentials: true,
 });
 
@@ -33,7 +35,23 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Auto-refresh on 401
+// Auto-refresh on 401. A single in-flight refresh is shared by concurrent
+// requests so rotating the refresh token twice doesn't log the user out.
+let refreshPromise: Promise<string | null> | null = null;
+
+function refreshAccessToken(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post(`${API_URL}/api/v1/auth/refresh`, {}, { withCredentials: true })
+      .then(({ data }) => data.data?.accessToken || null)
+      .catch(() => null)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -48,23 +66,16 @@ api.interceptors.response.use(
 
       originalRequest._retry = true;
 
-      try {
-        const { data } = await axios.post(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/v1/auth/refresh`,
-          {},
-          { withCredentials: true }
-        );
+      const newToken = await refreshAccessToken();
+      if (newToken) {
+        localStorage.setItem("accessToken", newToken);
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        return api(originalRequest);
+      }
 
-        if (data.data?.accessToken) {
-          localStorage.setItem("accessToken", data.data.accessToken);
-          originalRequest.headers.Authorization = `Bearer ${data.data.accessToken}`;
-          return api(originalRequest);
-        }
-      } catch {
-        localStorage.removeItem("accessToken");
-        if (typeof window !== "undefined") {
-          window.location.href = "/login";
-        }
+      localStorage.removeItem("accessToken");
+      if (typeof window !== "undefined") {
+        window.location.href = "/login";
       }
     }
 
