@@ -6,6 +6,7 @@ import { signAccessToken, signRefreshToken } from "../utils/jwt";
 import { hashToken } from "../utils/tokenHash";
 import { successResponse, errorResponse } from "../utils/response";
 import { logger } from "../utils/logger";
+import { sendOtpCode } from "../services/otp.service";
 
 
 function generateOtp(): string {
@@ -40,14 +41,19 @@ export const sendOtp = async (req: Request, res: Response) => {
       data: { phone, code, expiresAt },
     });
 
-    // In development, log the OTP (never log it in production)
-    if (process.env.NODE_ENV !== "production") {
+    // In development, log the OTP and return it (no SMS gateway needed).
+    // In production, deliver via the configured SMS/WhatsApp gateway.
+    const isDev = process.env.NODE_ENV !== "production";
+    if (isDev) {
       logger.info(`OTP for ${phone}: ${code}`);
+      return successResponse(res, { otp: code }, "OTP sent successfully");
     }
 
-    // Return OTP in dev mode (no SMS gateway configured)
-    const isDev = process.env.NODE_ENV !== "production";
-    return successResponse(res, isDev ? { otp: code } : null, "OTP sent successfully");
+    const delivered = await sendOtpCode(phone, code);
+    if (!delivered) {
+      return errorResponse(res, "Failed to send OTP", 503);
+    }
+    return successResponse(res, null, "OTP sent successfully");
   } catch (error) {
     logger.error("Send OTP error:", error);
     return errorResponse(res, "Failed to send OTP", 500);
