@@ -48,7 +48,14 @@ export const register = async (req: Request, res: Response) => {
     // Send welcome email in background
     sendWelcomeEmail(email, firstName).catch(() => {});
 
-    return successResponse(res, { user, accessToken }, "Registration successful", 201);
+    // Set accessToken as httpOnly cookie (httpOnly prevents JS exfiltration;
+    // the auth middleware reads it from the cookie on subsequent requests)
+    res.cookie("accessToken", accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 15 * 60 * 1000, // 15 minutes, matching JWT expiresIn
+    });
   } catch (error) {
     logger.error("Register error:", error);
     return errorResponse(res, "Registration failed", 500);
@@ -94,6 +101,15 @@ export const login = async (req: Request, res: Response) => {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    // Set accessToken as httpOnly cookie (httpOnly prevents JS exfiltration;
+    // the auth middleware reads it from the cookie on subsequent requests)
+    res.cookie("accessToken", accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 15 * 60 * 1000, // 15 minutes, matching JWT expiresIn
     });
 
     const { passwordHash: _, ...userWithoutPassword } = user;

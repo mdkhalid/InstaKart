@@ -17,12 +17,23 @@ declare global {
 
 export const authenticate = (req: Request, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
+  let token: string | undefined;
+
+  // 1) Try Bearer header first
+  if (authHeader?.startsWith("Bearer ")) {
+    token = authHeader.split(" ")[1];
+  } else {
+    // 2) Fall back to httpOnly accessToken cookie (set by the server on login)
+    //    cookieParser makes all cookies available via req.cookies, including httpOnly ones
+    token = req.cookies?.accessToken;
+  }
+
+  if (!token) {
     return res.status(401).json({ success: false, message: "No token provided" });
   }
 
   try {
-    const payload = verifyAccessToken(authHeader.split(" ")[1]);
+    const payload = verifyAccessToken(token);
     req.user = payload;
     next();
   } catch {

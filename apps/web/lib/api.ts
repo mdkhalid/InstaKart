@@ -7,14 +7,9 @@ const api = axios.create({
   withCredentials: true,
 });
 
-// Attach access token, visitor ID, and store context
+// Attach visitor ID and store context
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
-    const token = localStorage.getItem("accessToken");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-
     const visitorId = localStorage.getItem("visitorId");
     if (visitorId) {
       config.headers["x-visitor-id"] = visitorId;

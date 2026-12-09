@@ -30,8 +30,9 @@ export const useAuthStore = create<AuthState>()(
           const { data } = await api.post("/auth/login", { email, password });
           const userData = data.data.user;
           const token = data.data.accessToken;
+          // Access token is set as httpOnly cookie by the server; we no longer
+          // store it in localStorage to prevent XSS exfiltration.
           set({ user: userData, accessToken: token, isLoading: false });
-          localStorage.setItem("accessToken", token);
           // Merge anonymous visitor data into this user account
           api.post("/suggestions/merge").catch(() => {});
         } catch (error: any) {
@@ -46,8 +47,9 @@ export const useAuthStore = create<AuthState>()(
           const { data } = await api.post("/auth/register", formData);
           const userData = data.data.user;
           const token = data.data.accessToken;
+          // Access token is set as httpOnly cookie by the server; we no longer
+          // store it in localStorage to prevent XSS exfiltration.
           set({ user: userData, accessToken: token, isLoading: false });
-          localStorage.setItem("accessToken", token);
           // Merge anonymous visitor data into this new account
           api.post("/suggestions/merge").catch(() => {});
         } catch (error: any) {

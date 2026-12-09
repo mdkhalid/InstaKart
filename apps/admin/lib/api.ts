@@ -1,4 +1,4 @@
-import axios from "axios";
+﻿import axios from "axios";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -9,10 +9,23 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
-    const token = localStorage.getItem("accessToken");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    // Attach visitor ID and store context via localStorage
+    const visitorId = localStorage.getItem("visitorId");
+    if (visitorId) {
+      config.headers["x-visitor-id"] = visitorId;
     }
+
+    // Attach storeId from persisted store
+    try {
+      const raw = localStorage.getItem("instamart-store");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const storeId = parsed?.state?.currentStore?.id;
+        if (storeId) {
+          config.params = { ...config.params, storeId };
+        }
+      }
+    } catch {}
   }
   return config;
 });
@@ -45,20 +58,15 @@ api.interceptors.response.use(
       typeof window !== "undefined" &&
       !originalRequest._retry
     ) {
-      const token = localStorage.getItem("accessToken");
-      if (!token) {
-        return Promise.reject(error);
-      }
-
+      // Access token is now read from the httpOnly cookie by the auth middleware;
+      // we no longer store/write it to localStorage.
       originalRequest._retry = true;
       const newToken = await refreshAccessToken();
       if (newToken) {
-        localStorage.setItem("accessToken", newToken);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return api(originalRequest);
       }
 
-      localStorage.removeItem("accessToken");
       localStorage.removeItem("adminUser");
       window.location.href = "/login";
     }
@@ -67,3 +75,4 @@ api.interceptors.response.use(
 );
 
 export default api;
+
