@@ -7,11 +7,11 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatPrice, FREE_DELIVERY_THRESHOLD, DELIVERY_FEE, TAX_RATE } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
 import { useCartStore } from "@/stores/cartStore";
 import { useWishlistStore } from "@/stores/wishlistStore";
 import { useAuthStore } from "@/stores/authStore";
-import api, { trackEvent } from "@/lib/api";
+import api, { getStoreConfig, trackEvent, StoreConfig } from "@/lib/api";
 import { payForOrder } from "@/lib/payments";
 import toast from "react-hot-toast";
 import { LoginModal } from "@/components/auth/LoginModal";
@@ -33,6 +33,15 @@ export default function CheckoutPage() {
   const [orderStep, setOrderStep] = useState<'syncing' | 'placing' | 'completed' | null>(null);
   const [stockValidated, setStockValidated] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [config, setConfig] = useState<StoreConfig | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getStoreConfig()
+      .then((c) => { if (!cancelled) setConfig(c); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -207,6 +216,9 @@ export default function CheckoutPage() {
   const tomorrowSlots = timeSlots.filter((s) => s.day === "tomorrow");
 
   const discount = subtotal() - total();
+  const FREE_DELIVERY_THRESHOLD = config?.freeDeliveryThreshold ?? (Number(process.env.NEXT_PUBLIC_FREE_DELIVERY_THRESHOLD) || 499);
+  const DELIVERY_FEE = config?.deliveryFee ?? (Number(process.env.NEXT_PUBLIC_DELIVERY_FEE) ?? 40);
+  const TAX_RATE = config?.taxRate ?? (Number(process.env.NEXT_PUBLIC_TAX_RATE) || 0.05);
   const deliveryFee = subtotal() >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
   // Matches the server calculation in createOrder: tax is charged on the
   // discounted subtotal, then delivery is added.

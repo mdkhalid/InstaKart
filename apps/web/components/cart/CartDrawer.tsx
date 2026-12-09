@@ -4,15 +4,28 @@ import { X, ShoppingCart, Percent, XCircle, Check } from "lucide-react";
 import { useCart } from "@/hooks/useCart";
 import { CartItem } from "./CartItem";
 import { Button } from "@/components/ui/button";
-import { formatPrice, FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
+import { getStoreConfig, StoreConfig } from "@/lib/api";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
 export function CartDrawer() {
   const { items, isOpen, toggleCart, total, subtotal, coupon, couponLoading, itemCount, applyCoupon, removeCoupon } = useCart();
   const [couponCode, setCouponCode] = useState("");
   const [applying, setApplying] = useState(false);
+  const [config, setConfig] = useState<StoreConfig | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getStoreConfig()
+      .then((c) => { if (!cancelled) setConfig(c); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const FREE_DELIVERY_THRESHOLD = config?.freeDeliveryThreshold ?? (Number(process.env.NEXT_PUBLIC_FREE_DELIVERY_THRESHOLD) || 499);
+  const DELIVERY_FEE = config?.deliveryFee ?? (Number(process.env.NEXT_PUBLIC_DELIVERY_FEE) ?? 40);
 
   const remainingForFree = FREE_DELIVERY_THRESHOLD - subtotal;
   const progressPercent = Math.min(100, (subtotal / FREE_DELIVERY_THRESHOLD) * 100);
@@ -38,7 +51,6 @@ export function CartDrawer() {
 
   const discount = subtotal - total;
   const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
-
   return (
     <>
       {isOpen && (

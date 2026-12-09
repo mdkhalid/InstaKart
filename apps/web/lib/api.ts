@@ -105,4 +105,22 @@ export function trackEvent(
     .catch(() => {});
 }
 
+// ── Storefront pricing config ──
+
+export interface StoreConfig {
+  currency: string;
+  freeDeliveryThreshold: number;
+  deliveryFee: number;
+  taxRate: number;
+}
+
+/**
+ * Fetch storefront pricing config (delivery threshold/fee, tax rate) from
+ * the API — single source of truth for checkout/cart previews.
+ */
+export const getStoreConfig = async (): Promise<StoreConfig> => {
+  const res = await api.get<{ success: boolean; data: StoreConfig }>("/stores/config");
+  return res.data.data;
+};
+
 export default api;

@@ -116,6 +116,24 @@ export const getStore = async (req: Request, res: Response) => {
   }
 };
 
+// Public: storefront pricing config (delivery threshold/fee, tax rate)
+// Single source of truth for the storefront checkout preview; the web app
+// fetches this instead of mirroring the defaults itself.
+export const getStoreConfig = async (_req: Request, res: Response) => {
+  try {
+    const config = {
+      currency: "INR",
+      freeDeliveryThreshold: Number(process.env.FREE_DELIVERY_THRESHOLD) || 499,
+      deliveryFee: Number(process.env.DELIVERY_FEE) || 40,
+      taxRate: Number(process.env.TAX_RATE) || 0.05,
+    };
+    return successResponse(res, config, "Store config fetched");
+  } catch (error) {
+    logger.error("Get store config error:", error);
+    return errorResponse(res, "Failed to get store config", 500);
+  }
+};
+
 // Admin: create store
 export const createStore = async (req: Request, res: Response) => {
   try {

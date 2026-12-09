@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Trash2, ShoppingBag, Lock, ArrowRight, UserPlus } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
-import { formatPrice, FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
+import { getStoreConfig } from "@/lib/api";
 import { useCart } from "@/hooks/useCart";
 import { useAuthStore } from "@/stores/authStore";
 import { LoginModal } from "@/components/auth/LoginModal";
@@ -17,6 +18,18 @@ export default function CartPage() {
   const { items, total, itemCount, updateQty, removeItem, clearCart } = useCart();
   const user = useAuthStore((state) => state.user);
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [config, setConfig] = useState<any>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getStoreConfig()
+      .then((c) => { if (!cancelled) setConfig(c); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const FREE_DELIVERY_THRESHOLD = config?.freeDeliveryThreshold ?? (Number(process.env.NEXT_PUBLIC_FREE_DELIVERY_THRESHOLD) || 499);
+  const DELIVERY_FEE = config?.deliveryFee ?? (Number(process.env.NEXT_PUBLIC_DELIVERY_FEE) ?? 40);
 
   return (
     <>

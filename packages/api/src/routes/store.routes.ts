@@ -3,7 +3,7 @@ import { authenticate, requireAdmin, requireSuperAdmin } from "../middleware/aut
 import { validate } from "../middleware/validate.middleware";
 import { createStoreSchema, updateStoreSchema, setStoreProductSchema } from "../validators/store.validator";
 import {
-  listStores, getStore, getNearbyStores, verifyStoreServes,
+  listStores, getStore, getNearbyStores, verifyStoreServes, getStoreConfig,
   createStore, updateStore, deleteStore,
   setStoreProducts, getStoreProducts,
 } from "../controllers/store.controller";
@@ -13,6 +13,7 @@ const router = Router();
 // Public routes
 router.get("/nearby", getNearbyStores);
 router.get("/", listStores);
+router.get("/config", getStoreConfig);
 router.get("/:id", getStore);
 router.get("/:id/verify", verifyStoreServes);
 
