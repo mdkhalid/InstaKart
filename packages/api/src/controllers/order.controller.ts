@@ -19,6 +19,21 @@ class CheckoutError extends Error {
   }
 }
 
+const EARTH_RADIUS_KM = 6371;
+
+function toRad(deg: number): number {
+  return (deg * Math.PI) / 180;
+}
+
+function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return EARTH_RADIUS_KM * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 /** Pick the price/stock source: StoreProduct when storeId known, else Product. */
 function buildItemMeta(product: any, sp: any) {
   return {
@@ -70,6 +85,26 @@ export const createOrder = async (req: Request, res: Response) => {
       where: { id: addressId, userId },
     });
     if (!address) return errorResponse(res, "Invalid delivery address", 400);
+
+    // Validate store serviceability: the address must fall inside the
+    // selected store's delivery radius before stock is reserved for it.
+    const store = storeId ? await prisma.store.findUnique({ where: { id: storeId } }) : null;
+    if (storeId && !store) {
+      return errorResponse(res, "Store not found", 404);
+    }
+    if (store) {
+      const addressLat = address.lat;
+      const addressLng = address.lng;
+      if (addressLat != null && addressLng != null) {
+        const distanceKm = haversineDistance(Number(addressLat), Number(addressLng), store.lat, store.lng);
+        if (distanceKm > store.deliveryRadiusKm) {
+          throw new CheckoutError(
+            `Delivery address is outside the ${store.deliveryRadiusKm} km delivery radius of store "${store.name}". Please choose a store that delivers to your area.`,
+            400
+          );
+        }
+      }
+    }
 
     // Validate stock and build order items
     const orderItems: any[] = [];
