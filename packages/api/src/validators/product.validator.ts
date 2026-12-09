@@ -25,7 +25,7 @@ export const createProductSchema = z.object({
   unit: z.nativeEnum(ProductUnit).default(ProductUnit.PCS),
   categoryId: z.string(),
   tags: z.array(z.string()).default([]),
-  attributes: z.record(z.any()).optional(),
+  attributes: z.record(z.string(), z.any()).optional(),
   isFeatured: z.boolean().default(false),
   isActive: z.boolean().optional(),
   storeProducts: z.array(storeProductSchema).optional(),
