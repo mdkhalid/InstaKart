@@ -12,7 +12,7 @@ const DEFAULT_CURRENCY = "INR";
 let razorpay: any = null;
 let stripe: any = null;
 
-function getRazorpay() {
+export function getRazorpay() {
   if (!razorpay && RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET) {
     const Razorpay = require("razorpay");
     razorpay = new Razorpay({
@@ -23,7 +23,7 @@ function getRazorpay() {
   return razorpay;
 }
 
-function getStripe() {
+export function getStripe() {
   if (!stripe && STRIPE_SECRET_KEY) {
     const Stripe = require("stripe");
     stripe = new Stripe(STRIPE_SECRET_KEY, { apiVersion: "2024-04-10" });

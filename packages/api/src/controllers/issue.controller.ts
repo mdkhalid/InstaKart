@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { successResponse, errorResponse } from "../utils/response";
 import { uploadImage } from "../services/upload.service";
+import { executeRefund } from "../services/refund.service";
 import { getEffectiveStoreId } from "../middleware/auth.middleware";
 import { logger } from "../utils/logger";
 
@@ -106,6 +107,7 @@ export const createOrderIssue = async (req: Request, res: Response) => {
     // order amount was claimed. A partial item refund must leave the order's
     // payment status alone; the refund amount is tracked on the issue.
     if (isAutoApprove && claimAmount >= Number(order.total)) {
+      const refund = await executeRefund(orderId, Number(claimAmount));
       await prisma.order.update({
         where: { id: orderId },
         data: { paymentStatus: "REFUNDED" },
@@ -331,6 +333,7 @@ export const resolveIssue = async (req: Request, res: Response) => {
 
       // If full refund, mark order as refunded
       if (finalAmount >= Number(issue.order.total)) {
+        const refund = await executeRefund(issue.orderId, finalAmount);
         await tx.order.update({
           where: { id: issue.orderId },
           data: { paymentStatus: "REFUNDED" },
